@@ -1,6 +1,8 @@
 ﻿
 using System.Net.Http.Json;
 using Alba;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Software.Api.Vendors;
 
 namespace Software.Tests.Vendors;
@@ -9,37 +11,75 @@ public class ManagersCanAddVendors
 {
 
     [Fact]
+    [Trait("Category", "SystemsTest")]
     public async Task CanAddAVendor()
     {
-        //var client = new HttpClient();
-        //client.BaseAddress = new Uri("http://localhost:1337");
 
-        var vendorToPost = new VendorCreateModel("Microsoft", "https://www.microsoft.com", new PointOfContact("Satya", "satya@microsoft.com", "800 the-boss"));
+        var vendorToPost = new VendorCreateModel
+        {
+            Name = "Microsoft",
+            Contact = new PointOfContact
+            {
+                Name = "Satya",
+                Email = "satya@microsoft.com",
+                Phone = "555-1212"
+            },
+            Url = "https://microsoft.com"
 
-        //var response = await client.PostAsJsonAsync("/vendors", vendorToPost);
-
-        //response.EnsureSuccessStatusCode(); // blow up if we get anything other than 200-299
-
-        //Assert.NotNull(response);
-
-        //Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
-
-        //var responseBody = await response.Content.ReadFromJsonAsync<VendorCreateModel>();
-
-        //Assert.NotNull(responseBody);
-
-        //Assert.Equal(vendorToPost, responseBody);
-
-        var host = await AlbaHost.For<Program>();
+        };
+        var host = await AlbaHost.For<Program>(config =>
+        {
+            config.ConfigureTestServices(services =>
+            {
+                //services.AddScoped<ICreateVendors, StubbedVendorCreator>();
+            });
+        });
 
         var postResponse = await host.Scenario(api =>
         {
             api.Post.Json(vendorToPost).ToUrl("/vendors");
+            api.StatusCodeShouldBe(201);
+        });
+
+        var postResponseBody = await postResponse.ReadAsJsonAsync<VendorDetailsModel>();
+
+        var location = postResponse.Context.Response.Headers.Location;
+       
+        var getResponse = await host.Scenario(api =>
+        {
+            api.Get.Url(location!);
             api.StatusCodeShouldBeOk();
         });
 
-        var postResponseBody = await postResponse.ReadAsJsonAsync<VendorCreateModel>();
-        Assert.NotNull(postResponseBody);
-        Assert.Equal(vendorToPost, postResponseBody);
+        var getResponseBody = await getResponse.ReadAsJsonAsync<VendorDetailsModel>();
+        Assert.NotNull(getResponse);
+
+        Assert.Equal(postResponseBody, getResponseBody);
+
+    }
+
+    [Fact]
+    public async Task InvalidVendorRequestsReturnBadRequest()
+    {
+        var host = await AlbaHost.For<Program>();
+
+        var badRequest = new VendorCreateModel { Name = "", Contact = null!, Url = "" };
+
+        await host.Scenario(api =>
+        {
+            api.Post.Json(badRequest).ToUrl("/vendors");
+            api.StatusCodeShouldBe(400);
+        });
+
+    }
+}
+
+
+public class StubbedVendorCreator : ICreateVendors
+{
+    public Task<VendorDetailsModel> CreateVendorAsync(VendorCreateModel request)
+    {
+        var fake = new VendorDetailsModel(Guid.Parse("c904c645-ed16-49a6-b3f6-e32e8662c400"), request.Name, request.Url, request.Contact, "sue@aol.com", DateTimeOffset.UtcNow);
+        return Task.FromResult(fake);
     }
 }
