@@ -1,17 +1,20 @@
 ﻿
 using System.Net.Http.Json;
+using System.Security.Claims;
 using Alba;
+using Alba.Security;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Software.Api.Vendors;
 
 namespace Software.Tests.Vendors;
 
+[Trait("Category", "SystemsTest")]
 public class ManagersCanAddVendors
 {
 
     [Fact]
-    [Trait("Category", "SystemsTest")]
+
     public async Task CanAddAVendor()
     {
 
@@ -33,15 +36,20 @@ public class ManagersCanAddVendors
             {
                 //services.AddScoped<ICreateVendors, StubbedVendorCreator>();
             });
-        });
+        }, new AuthenticationStub().WithName("sarah@company.com"));
 
         var postResponse = await host.Scenario(api =>
         {
             api.Post.Json(vendorToPost).ToUrl("/vendors");
+            api.WithClaim(new Claim(ClaimTypes.Role, "SoftwareCenter"));
+            api.WithClaim(new Claim(ClaimTypes.Role, "Manager"));
             api.StatusCodeShouldBe(201);
         });
 
         var postResponseBody = await postResponse.ReadAsJsonAsync<VendorDetailsModel>();
+
+        Assert.NotNull(postResponseBody);
+        Assert.Equal("sarah@company.com", postResponseBody.CreatedBy);
 
         var location = postResponse.Context.Response.Headers.Location;
        
@@ -61,6 +69,39 @@ public class ManagersCanAddVendors
     [Fact]
     public async Task InvalidVendorRequestsReturnBadRequest()
     {
+        var host = await AlbaHost.For<Program>((_) => { }, new AuthenticationStub());
+
+        var badRequest = new VendorCreateModel { Name = "", Contact = null!, Url = "" };
+
+        await host.Scenario(api =>
+        {
+            api.Post.Json(badRequest).ToUrl("/vendors");
+            api.WithClaim(new Claim(ClaimTypes.Role, "SoftwareCenter"));
+            api.WithClaim(new Claim(ClaimTypes.Role, "Manager"));
+            api.StatusCodeShouldBe(400);
+        });
+
+    }
+    [Fact]
+    public async Task UnauthorizedWithBadRequestGetsA403()
+    {
+        var host = await AlbaHost.For<Program>((_) => { }, new AuthenticationStub());
+
+        var badRequest = new VendorCreateModel { Name = "", Contact = null!, Url = "" };
+
+        await host.Scenario(api =>
+        {
+            api.Post.Json(badRequest).ToUrl("/vendors");
+            api.WithClaim(new Claim(ClaimTypes.Role, "NotSoftwareCenter"));
+            api.WithClaim(new Claim(ClaimTypes.Role, "NotManager"));
+            api.StatusCodeShouldBe(403);
+        });
+
+    }
+
+    [Fact]
+    public async Task UnathenticatedGetsA400()
+    {
         var host = await AlbaHost.For<Program>();
 
         var badRequest = new VendorCreateModel { Name = "", Contact = null!, Url = "" };
@@ -68,9 +109,8 @@ public class ManagersCanAddVendors
         await host.Scenario(api =>
         {
             api.Post.Json(badRequest).ToUrl("/vendors");
-            api.StatusCodeShouldBe(400);
+            api.StatusCodeShouldBe(401);
         });
-
     }
 }
 

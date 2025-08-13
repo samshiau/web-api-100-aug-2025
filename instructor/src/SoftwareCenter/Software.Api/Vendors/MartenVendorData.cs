@@ -3,20 +3,32 @@ using Marten;
 
 namespace Software.Api.Vendors;
 
-public class MartenVendorData(IDocumentSession session) : ICreateVendors, ILookupVendors
+public class MartenVendorData(IDocumentSession session, IHttpContextAccessor context ) : ICreateVendors, ILookupVendors
 {
     public async Task<VendorDetailsModel> CreateVendorAsync(VendorCreateModel request)
     {
         // create the thing to save in the database, save it(?) return a VendorDetailsModel
         // create insert statement, run it the database.
         /// Mapping - Getting from Point A -> Point B
-
-        var vendorToSave = request.MapToEntity(Guid.NewGuid(), "slime");
+        var name = context?.HttpContext?.User?.Identity?.Name ?? "";
+        var vendorToSave = request.MapToEntity(Guid.NewGuid(), name);
 
         session.Store(vendorToSave);
         await session.SaveChangesAsync();
         var response = new VendorDetailsModel(vendorToSave.Id, vendorToSave.Name, vendorToSave.Url, vendorToSave.Contact, vendorToSave.CreatedBy, vendorToSave.CreatedOn);
         return response;
+    }
+
+    public async Task<IReadOnlyList<VendorSummaryItem>> GetAllVendorsAsync(CancellationToken token)
+    {
+        var results = await session.Query<VendorEntity>()
+          .OrderBy(r => r.CreatedOn)
+          .Select(r => new VendorSummaryItem { Id = r.Id, Name = r.Name, })
+            .ToListAsync();
+
+        // Select -> Map
+       //var response = results.Select(r => new VendorSummaryItem { Id = r.Id, Name = r.Name, }).ToList();
+        return results;
     }
 
     public async Task<VendorDetailsModel?> GetVendorByIdAsync(Guid id, CancellationToken token)
