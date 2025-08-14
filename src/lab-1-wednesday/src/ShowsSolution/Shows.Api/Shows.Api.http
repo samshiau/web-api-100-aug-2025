@@ -1,4 +1,4 @@
-POST http://localhost:1338/api/shows
+POST http://localhost:1338/shows
 Content-Type: application/json
 
 {

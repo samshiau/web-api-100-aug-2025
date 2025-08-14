@@ -1,4 +1,7 @@
+//81425sam
+
 using Marten;
+using Shows.Api.Shows;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,7 +12,7 @@ builder.WebHost.ConfigureKestrel(serverOptions => { serverOptions.AddServerHeade
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-
+builder.Services.AddScoped<ICreateShow,MartenShowData>();
 var connectionString = builder.Configuration.GetConnectionString("db") ?? 
                        throw new Exception("Need a connection string");
 builder.Services.AddMarten(config =>

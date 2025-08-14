@@ -13,25 +13,25 @@ public class AddingAShow(SystemTestFixture fixture)
     [Fact]
     public async Task AddShow()
     {
-        var postRequestModel = new ShowCreateRequest
+        var postRequestModel = new ShowCreateRequest    /// record
         {
             Name = "43BIG SHOW",
             Description = "This is a test show",
             StreamingService = "Netflix"
         };
       // fixture.FakeTime.Advance(TimeSpan.FromSeconds(5));
-        var postResponse = await _host.Scenario(_ =>
+        var postResponse = await _host.Scenario(_ =>    // calling api endpoint
         {
-            _.Post.Json(postRequestModel).ToUrl("/api/shows");
-            _.StatusCodeShouldBeOk();
+            _.Post.Json(postRequestModel).ToUrl("/shows");
+            _.StatusCodeShouldBe(201);
         });
         
         var postResponseBody = postResponse.ReadAsJson<ShowDetailsResponse>();
-        Assert.NotNull(postResponseBody);
-        var getAllResponse = await _host.Scenario(api =>
+        Assert.NotNull(postResponseBody);   //check if the response is null
+        var getAllResponse = await _host.Scenario(api =>            
         {
-            api.Get.Url("/api/shows");
-            api.StatusCodeShouldBeOk();
+            api.Get.Url("/shows");
+            api.StatusCodeShouldBe(201);
         });
 
         var getResponseBody = getAllResponse.ReadAsJson<IReadOnlyList<ShowDetailsResponse>>();

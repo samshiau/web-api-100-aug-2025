@@ -5,12 +5,12 @@ namespace Shows.Api.Shows;
 
 public class ShowsController: ControllerBase
 {
-    [HttpPost("shows")]
+    [HttpPost("/shows")]
     public async Task<ActionResult> AddAShowAsync(
         [FromBody] ShowCreateModel request,
         [FromServices] ICreateShow showCreator) 
     {
-        ShowDetailsModel response = await showCreator.CreateShowAsync(request);
+        ShowDetailsModel response = await showCreator.CreateShowAsync(request); // calling data file
         return Created($"/shows/{response.Id}", response);
     }
 
@@ -19,7 +19,7 @@ public class ShowsController: ControllerBase
 
 
 
-public record ShowCreateModel { 
+public record ShowCreateModel {    // being used in the beginnging of my api call
     public required string Name { get; set; }
     public required string Description { get; set; }
     public required string StreamingService { get; set; }
@@ -31,10 +31,11 @@ public record ShowCreateModel {
             Id = id,
             Name = Name,
             Description = Description,
+            CreatedAt = DateTimeOffset.UtcNow,
             SteramingService = StreamingService,
         };    
     }
 }
 
 
-public record ShowDetailsModel(Guid Id, string Name, string Description, string StreamingService); //need params
+public record ShowDetailsModel(Guid Id, string Name, string Description, DateTimeOffset createdAt, string StreamingService); //need params

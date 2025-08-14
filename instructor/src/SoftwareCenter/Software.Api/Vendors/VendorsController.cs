@@ -6,6 +6,7 @@ namespace Software.Api.Vendors;
 
 
 [Authorize]
+[ApiController] // make me come back to this
 public class VendorsController : ControllerBase
 {
     [HttpGet("/vendors")]
@@ -20,7 +21,7 @@ public class VendorsController : ControllerBase
 
     [Authorize(Policy = "SoftwareCenterManager")]
     [HttpPost("/vendors")] // POST to a collection resource. 
-    public async Task<ActionResult> AddAVendorAsync(
+    public async Task<ActionResult<VendorDetailsModel>> AddAVendorAsync(
         [FromBody] VendorCreateModel request,
         [FromServices] ICreateVendors vendorCreator,
         [FromServices] IValidator<VendorCreateModel> validator
@@ -31,7 +32,9 @@ public class VendorsController : ControllerBase
 
         if (!validations.IsValid)
         {
-            return BadRequest();
+            //return BadRequest(); // just send a 400
+            return BadRequest(validations.Errors); // send a 400 with some error information in it.
+            // we also have problems+json - I'll come back to that
         }
 
 
